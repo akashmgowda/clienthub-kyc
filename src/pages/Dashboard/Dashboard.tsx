@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import './Dashboard.css';
+import { useDispatch, useSelector } from 'react-redux';
+import { signedOut } from '../../store/authSlice';
+import type { RootState } from '../../store/store';
 
 type Status = 'Draft' | 'Pending Review' | 'Approved' | 'Needs Changes';
 type Client = { id: string; name: string; email: string; company: string; status: Status; updated: string };
@@ -17,6 +20,8 @@ const clients: Client[] = [
 const statuses: Array<Status | 'All'> = ['All', 'Draft', 'Pending Review', 'Approved', 'Needs Changes'];
 
 export default function Dashboard() {
+  const dispatch = useDispatch();
+  const session = useSelector((state: RootState) => state.auth.session);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Status | 'All'>('All');
   const [selected, setSelected] = useState<Client | null>(null);
@@ -39,14 +44,14 @@ export default function Dashboard() {
           <span className="nav-disabled">♙ &nbsp; Clients · coming soon</span>
           <span className="nav-disabled">▤ &nbsp; KYC Applications · coming soon</span>
         </nav>
-        <div className="sidebar-foot">DEMO MODE<br /><small>No backend connection</small></div>
+        <div className="sidebar-foot">DEMO DATA<br /><small>{session?.email} · {session?.role}</small></div>
       </aside>
       <main className="dashboard-main">
         <header className="dashboard-topbar">
           <div><span className="dashboard-eyebrow">CLIENT OPERATIONS</span><h1>Overview</h1><p>Track onboarding and KYC reviews in one place.</p></div>
-          <a href="/" className="back-link">← Back to login</a>
+          <button type="button" className="back-link" onClick={() => dispatch(signedOut())}>Sign out</button>
         </header>
-        <div className="demo-notice" role="note"><strong>Preview only:</strong> All client records are fictional sample data. No information is saved or sent to a server.</div>
+        <div className="demo-notice" role="note"><strong>Preview only:</strong> All client records are fictional sample data. Client records are not connected to the backend yet.</div>
         <section className="stats-grid" aria-label="KYC status summary">
           <article className="stat-card"><span>Total clients</span><strong>{clients.length}</strong><small>Sample records</small></article>
           <article className="stat-card"><span>Pending review</span><strong>{count('Pending Review')}</strong><small>Awaiting approval</small></article>

@@ -1,5 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import './Login.css';
+import axios from 'axios';
+import { useDispatch } from 'react-redux';
+import { api } from '../../api/client';
+import { signedIn } from '../../store/authSlice';
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -9,8 +13,11 @@ function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
 
-  const handleLogin = (event: FormEvent<HTMLFormElement>) => {
+  const dispatch = useDispatch();
+  const [loading, setLoading] = useState(false);
+  const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (loading) return;
     setError('');
 
     if (!emailPattern.test(email.trim())) {
@@ -22,7 +29,14 @@ function Login() {
       return;
     }
 
-    setError('Sign-in is not connected yet. We will enable it after the Spring Boot authentication API is ready.');
+    setLoading(true);
+    try {
+      const { data } = await api.post<{accessToken: string; expiresIn: number; role: string}>('/auth/login', { email: email.trim(), password });
+      dispatch(signedIn({ accessToken: data.accessToken, email: email.trim().toLowerCase(), role: data.role, expiresAt: Date.now() + data.expiresIn * 1000 }));
+      setPassword('');
+    } catch (err) {
+      setError(axios.isAxiosError(err) && err.response?.status === 401 ? 'Invalid email or password.' : 'Unable to sign in. Check that the backend is running and try again.');
+    } finally { setLoading(false); }
   };
 
   return (
@@ -51,10 +65,9 @@ function Login() {
               <button type="button" className="password-toggle" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? 'Hide' : 'Show'}</button>
             </div>
             {error && <p className="form-message" role="alert">{error}</p>}
-            <button className="submit-button" type="submit">Sign in</button>
+            <button className="submit-button" type="submit" disabled={loading}>{loading ? "Signing in…" : "Sign in"}</button>
           </form>
-          <p className="preview-note"><a href="/dashboard-preview">Preview the client dashboard →</a></p>
-          <p className="security-note">Authentication integration is coming next. Do not enter real credentials yet.</p>
+          <p className="security-note">Local demonstration only. Use your demo account, not real client credentials.</p>
         </div>
       </section>
     </main>
