@@ -42,6 +42,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET,"/api/health").permitAll()
                 .requestMatchers(HttpMethod.POST,"/api/auth/login").permitAll()
                 .requestMatchers(HttpMethod.GET,"/api/auth/me").hasAnyRole("ADMIN","ANALYST")
+                .requestMatchers("/api/kyc","/api/kyc/**").hasAnyRole("ADMIN","ANALYST")
                 .anyRequest().denyAll())
             .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(converter)))
             .httpBasic(b -> b.disable()).formLogin(f -> f.disable()).build();
