@@ -53,7 +53,7 @@ export default function Dashboard() {
         <div className="demo-notice" role="note">Use fictional data only. Applications are saved to the local database.</div>
         {query.isPending && <p role="status">Loading applications…</p>}
         {query.isError && <p role="alert">{kycError(query.error)} <button onClick={()=>void query.refetch()}>Retry</button></p>}
-        {removal.isError && <p role="alert">{kycError(removal.error)}</p>
+        {removal.isError && <p role="alert">{kycError(removal.error)}</p>}
         <section className="stats-grid" aria-label="KYC status summary">
           <article className="stat-card"><span>Total applications</span><strong>{clients.length}</strong><small>Your applications</small></article>
           <article className="stat-card"><span>Pending review</span><strong>{count('Pending Review')}</strong><small>Awaiting approval</small></article>
