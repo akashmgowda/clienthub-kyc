@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import './KycForm.css';
+import { useForm, useWatch } from 'react-hook-form';
+import { kycSchema, validateKycStep } from '../../validation/forms';
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
@@ -14,20 +16,6 @@ const fields: Array<Array<{key:Field;label:string;type?:string;placeholder?:stri
   [{key:'address1',label:'Street address'},{key:'city',label:'City'},{key:'state',label:'State / Province'},{key:'postalCode',label:'Postal code'},{key:'country',label:'Country'}],
   [{key:'documentNumber',label:'Document reference number'}]
 ];
-function validateStep(step:number, data:KycData): string {
-  if (step < 3) {
-    const required = fields[step].find(field => !data[field.key].trim());
-    if (required) return `${required.label} is required.`;
-  }
-  if (step === 0) {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) return 'Enter a valid email address.';
-    if (!/^[+\d()\s-]{7,20}$/.test(data.phone)) return 'Enter a valid phone number.';
-    if (data.dateOfBirth > new Date().toISOString().slice(0,10)) return 'Date of birth cannot be in the future.';
-  }
-  if (step === 2 && !data.documentType) return 'Select a document type.';
-  if (step === 3 && !data.declaration) return 'Confirm the declaration before submitting.';
-  return '';
-}
 export default function KycForm() {
   const {id}=useParams();
   const session=useSelector((state:RootState)=>state.auth.session);
@@ -37,11 +25,12 @@ export default function KycForm() {
   return <KycEditor key={id??'new'} record={id?query.data:undefined}/>;
 }
 function KycEditor({record}:{record?:KycRecord}) {
-  const [data,setData] = useState<KycData>(()=>({...initial,...(record?Object.fromEntries(Object.keys(initial).map(key=>[key,record[key as keyof KycData]??initial[key as keyof KycData]])):{})}));
+  const {register,control,getValues}=useForm<KycData>({shouldUnregister:false,defaultValues:({...initial,...(record?Object.fromEntries(Object.keys(initial).map(key=>[key,record[key as keyof KycData]??initial[key as keyof KycData]])):{})})});
+  const data=useWatch({control});
   const [id,setId]=useState(record?.id);
   const readOnly=!!record&&record.status!=='DRAFT';
   const queryClient=useQueryClient();
-  const mutation=useMutation({mutationFn:async (submit:boolean)=>{
+  const mutation=useMutation({mutationFn:async ({submit,data}:{submit:boolean;data:KycData})=>{
     const saved=await kycApi.save(data,id);
     setId(saved.id);
     if(submit) return kycApi.submit(saved.id);
@@ -56,16 +45,13 @@ function KycEditor({record}:{record?:KycRecord}) {
   const [error,setError] = useState('');
   const [submitted,setSubmitted] = useState(false);
   useEffect(() => { document.title = 'New KYC application | ClientHub'; }, []);
-  function update(key:keyof KycData,value:string|boolean) {
-    setData(previous => ({...previous,[key]:value}));
-    setError(''); setMessage('');
-  }
+  function clearFeedback() { setError(''); setMessage(''); }
   function saveDraft() {
     if(busy||readOnly) return;
-    setError('');setMessage('');mutation.mutate(false);
+    setError('');setMessage('');mutation.mutate({submit:false,data:getValues()});
   }
   function next() {
-    const validation = validateStep(step,data);
+    const validation = validateKycStep(step,getValues());
     if (validation) {setError(validation);return;}
     setError('');setMessage('');setStep(value => Math.min(value+1,3));
   }
@@ -73,10 +59,12 @@ function KycEditor({record}:{record?:KycRecord}) {
     event.preventDefault();
     if(busy||readOnly) return;
     for (let i=0;i<4;i++) {
-      const validation = validateStep(i,data);
+      const validation = validateKycStep(i,getValues());
       if (validation) {setStep(i);setError(validation);return;}
     }
-    setError('');setMessage('');mutation.mutate(true);
+    const parsed=kycSchema.safeParse(getValues());
+    if(!parsed.success){setError(parsed.error.issues[0]?.message??'Check the form fields.');return;}
+    setError('');setMessage('');mutation.mutate({submit:true,data:parsed.data});
   }
   if (submitted) return <main className="kyc-page"><section className="kyc-card kyc-success"><span className="kyc-check">✓</span><h1>Application submitted</h1><p>Your application is saved and pending review.</p><Link to="/dashboard">Return to dashboard</Link></section></main>;
   return <main className="kyc-page">
@@ -89,11 +77,11 @@ function KycEditor({record}:{record?:KycRecord}) {
         <fieldset disabled={busy||readOnly} style={{border:0,padding:0,margin:0,minWidth:0}}>
         <h2>{steps[step]}</h2>
         {step < 3 && <div className="kyc-fields">
-          {fields[step].map(field => <label key={field.key}>{field.label}<input type={field.type || 'text'} value={data[field.key]} onChange={event=>update(field.key,event.target.value)} placeholder={field.placeholder || field.label} maxLength={field.key==='documentNumber'?50:field.key==='phone'?20:field.key==='firstName'||field.key==='lastName'?100:field.key==='email'?255:150} autoComplete="off" /></label>)}
-          {step===2 && <label>Document type<select value={data.documentType} onChange={event=>update('documentType',event.target.value)}><option value="">Select a document</option><option value="Passport">Passport</option><option value="Driving licence">Driving licence</option><option value="National ID">National ID</option></select></label>}
+          {fields[step].map(field => <label key={field.key}>{field.label}<input type={field.type || 'text'} {...register(field.key,{onChange:clearFeedback})} placeholder={field.placeholder || field.label} maxLength={field.key==='documentNumber'?50:field.key==='phone'?20:field.key==='firstName'||field.key==='lastName'?100:field.key==='email'?255:150} autoComplete="off" /></label>)}
+          {step===2 && <label>Document type<select {...register('documentType',{onChange:clearFeedback})}><option value="">Select a document</option><option value="Passport">Passport</option><option value="Driving licence">Driving licence</option><option value="National ID">National ID</option></select></label>}
         </div>}
         {step===2 && <p className="kyc-hint">Use fictional data only. Do not enter real identity document numbers in this demo.</p>}
-        {step===3 && <><dl className="kyc-review">{(Object.entries(data) as Array<[keyof KycData,string|boolean]>).filter(([key])=>key!=='declaration').map(([key,value])=><div key={key}><dt>{key.replace(/([A-Z])/g,' $1')}</dt><dd>{String(value)}</dd></div>)}</dl><label className="kyc-declaration"><input type="checkbox" checked={data.declaration} onChange={event=>update('declaration',event.target.checked)} /> I confirm that the sample information is accurate for this demonstration.</label></>}
+        {step===3 && <><dl className="kyc-review">{(Object.entries(data) as Array<[keyof KycData,string|boolean]>).filter(([key])=>key!=='declaration').map(([key,value])=><div key={key}><dt>{key.replace(/([A-Z])/g,' $1')}</dt><dd>{String(value)}</dd></div>)}</dl><label className="kyc-declaration"><input type="checkbox" {...register('declaration',{onChange:clearFeedback})} /> I confirm that the sample information is accurate for this demonstration.</label></>}
         </fieldset>
         {error && <p className="kyc-alert" role="alert">{error}</p>}
         {message && <p className="kyc-notice" role="status">{message}</p>}
