@@ -33,7 +33,7 @@ export default function KycForm() {
   const session=useSelector((state:RootState)=>state.auth.session);
   const query=useQuery({queryKey:['kyc',session?.email,id],queryFn:({signal})=>kycApi.get(id!,signal),enabled:!!id&&!!session});
   if(id && query.isPending) return <p role="status">Loading application…</p>;
-  if(id && query.isError) return <main><p role="alert">{kycError(query.error)}</p><button onClick={()=>void query.refetch()}>Retry</button><Link to="/dashboard">Dashboard</Link></main>;
+  if(id && query.isError && !query.data) return <main><p role="alert">{kycError(query.error)}</p><button onClick={()=>void query.refetch()}>Retry</button><Link to="/dashboard">Dashboard</Link></main>;
   return <KycEditor key={id??'new'} record={id?query.data:undefined}/>;
 }
 function KycEditor({record}:{record?:KycRecord}) {
@@ -78,7 +78,7 @@ function KycEditor({record}:{record?:KycRecord}) {
     }
     setError('');setMessage('');mutation.mutate(true);
   }
-  if (submitted) return <main className="kyc-page"><section className="kyc-card kyc-success"><span className="kyc-check">✓</span><h1>Application submitted</h1><p>Your application is saved and pending review.</p><button onClick={() => {window.location.assign('/dashboard');}}>Return to dashboard</button><Link to="/dashboard-preview">Return to dashboard</Link></section></main>;
+  if (submitted) return <main className="kyc-page"><section className="kyc-card kyc-success"><span className="kyc-check">✓</span><h1>Application submitted</h1><p>Your application is saved and pending review.</p><Link to="/dashboard">Return to dashboard</Link></section></main>;
   return <main className="kyc-page">
     <header className="kyc-header"><Link to="/dashboard-preview">← Dashboard</Link><span>ClientHub / New application</span></header>
     <section className="kyc-card">
