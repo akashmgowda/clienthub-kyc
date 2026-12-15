@@ -9,7 +9,7 @@ export type KycRecord = KycData & {id:string; status:'DRAFT'|'PENDING_REVIEW'|'A
 export const kycApi = {
  list: async (signal?:AbortSignal) => (await api.get<KycRecord[]>('/kyc',{signal})).data,
  get: async (id:string,signal?:AbortSignal) => (await api.get<KycRecord>('/kyc/'+id,{signal})).data,
- save: async (data:KycData,id?:string) => (id ? await api.put<KycRecord>('/kyc/'+id,data) : await api.post<KycRecord>('/kyc',{...data,email:data.email||null})).data,
+ save: async (data:KycData,id?:string) => (id ? await api.put<KycRecord>('/kyc/'+id,{...data,email:data.email||null}) : await api.post<KycRecord>('/kyc',{...data,email:data.email||null})).data,
  submit: async (id:string) => (await api.post<KycRecord>('/kyc/'+id+'/submit')).data,
  remove: async (id:string) => { await api.delete('/kyc/'+id); }
 };
