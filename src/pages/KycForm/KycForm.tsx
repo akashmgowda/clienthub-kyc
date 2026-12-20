@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import './KycForm.css';
 import { useForm, useWatch } from 'react-hook-form';
+import Loader from '../../components/common/Loader';
 import { kycSchema, validateKycStep } from '../../validation/forms';
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -20,7 +21,7 @@ export default function KycForm() {
   const {id}=useParams();
   const session=useSelector((state:RootState)=>state.auth.session);
   const query=useQuery({queryKey:['kyc',session?.email,id],queryFn:({signal})=>kycApi.get(id!,signal),enabled:!!id&&!!session});
-  if(id && query.isPending) return <p role="status">Loading application…</p>;
+  if(id && query.isPending) return <Loader label="Loading application…" />;
   if(id && query.isError && !query.data) return <main><p role="alert">{kycError(query.error)}</p><button onClick={()=>void query.refetch()}>Retry</button><Link to="/dashboard">Dashboard</Link></main>;
   return <KycEditor key={id??'new'} record={id?query.data:undefined}/>;
 }
@@ -28,15 +29,17 @@ function KycEditor({record}:{record?:KycRecord}) {
   const {register,control,getValues}=useForm<KycData>({shouldUnregister:false,defaultValues:({...initial,...(record?Object.fromEntries(Object.keys(initial).map(key=>[key,record[key as keyof KycData]??initial[key as keyof KycData]])):{})})});
   const data=useWatch({control});
   const [id,setId]=useState(record?.id);
-  const readOnly=!!record&&record.status!=='DRAFT';
+  const [version,setVersion]=useState(record?.version);
+  const readOnly=!!record&&!['DRAFT','NEEDS_CHANGES'].includes(record.status);
   const queryClient=useQueryClient();
   const mutation=useMutation({mutationFn:async ({submit,data}:{submit:boolean;data:KycData})=>{
-    const saved=await kycApi.save(data,id);
+    const saved=await kycApi.save(data,id,version);
     setId(saved.id);
+    setVersion(saved.version);
     if(submit) return kycApi.submit(saved.id);
     return saved;
   },onSuccess:(saved)=>{
-    setMessage('Draft saved to PostgreSQL.');
+    setMessage('Application saved.');
     if(saved.status==='PENDING_REVIEW') setSubmitted(true);
   },onError:e=>setError(kycError(e)),onSettled:()=>queryClient.invalidateQueries({queryKey:['kyc']})});
   const busy=mutation.isPending;
@@ -72,6 +75,7 @@ function KycEditor({record}:{record?:KycRecord}) {
     <section className="kyc-card">
       <span className="kyc-kicker">KYC ONBOARDING</span>
       <h1>{readOnly?'View application':id?'Edit client application':'New client application'}</h1><p className="kyc-description">Drafts are saved to PostgreSQL. Use fictional data only.</p>
+      {record?.reviewNote && <p className="kyc-notice" role="status">Reviewer note: {record.reviewNote}</p>}
       <div className="kyc-steps" aria-label="Form progress">{steps.map((label,index) => <div key={label} className={`kyc-step ${index===step?'active':''} ${index<step?'completed':''}`} aria-current={index===step?'step':undefined}><span>{index+1}</span><small>{label}</small></div>)}</div>
       <form onSubmit={submit} noValidate>
         <fieldset disabled={busy||readOnly} style={{border:0,padding:0,margin:0,minWidth:0}}>
@@ -90,3 +94,4 @@ function KycEditor({record}:{record?:KycRecord}) {
     </section>
   </main>;
 }
+
