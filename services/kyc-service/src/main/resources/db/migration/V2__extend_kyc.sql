@@ -1,0 +1,15 @@
+ALTER TABLE kyc_applications ADD COLUMN IF NOT EXISTS owner_email VARCHAR(255);
+ALTER TABLE kyc_applications ADD COLUMN IF NOT EXISTS phone VARCHAR(20);
+ALTER TABLE kyc_applications ADD COLUMN IF NOT EXISTS date_of_birth VARCHAR(10);
+ALTER TABLE kyc_applications ADD COLUMN IF NOT EXISTS address1 VARCHAR(150);
+ALTER TABLE kyc_applications ADD COLUMN IF NOT EXISTS city VARCHAR(150);
+ALTER TABLE kyc_applications ADD COLUMN IF NOT EXISTS state VARCHAR(150);
+ALTER TABLE kyc_applications ADD COLUMN IF NOT EXISTS postal_code VARCHAR(150);
+ALTER TABLE kyc_applications ADD COLUMN IF NOT EXISTS country VARCHAR(150);
+ALTER TABLE kyc_applications ADD COLUMN IF NOT EXISTS document_type VARCHAR(50);
+ALTER TABLE kyc_applications ADD COLUMN IF NOT EXISTS document_number VARCHAR(50);
+ALTER TABLE kyc_applications ADD COLUMN IF NOT EXISTS declaration BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE kyc_applications ADD COLUMN IF NOT EXISTS version BIGINT NOT NULL DEFAULT 0;
+CREATE INDEX IF NOT EXISTS idx_kyc_owner ON kyc_applications(owner_email);
+
+
