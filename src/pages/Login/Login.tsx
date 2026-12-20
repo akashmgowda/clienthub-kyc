@@ -15,7 +15,7 @@ function Login() {
   const [error, setError] = useState('');
 
   const dispatch = useDispatch();
-  const handleLogin = handleSubmit(async ({email,password}) => {
+  const handleLogin = async ({email,password}:LoginValues) => {
     setError('');
     try {
       const { data } = await api.post<{accessToken: string; expiresIn: number; role: string}>('/auth/login', { email: email.trim(), password });
@@ -24,7 +24,7 @@ function Login() {
     } catch (err) {
       setError(axios.isAxiosError(err) && err.response?.status === 401 ? 'Invalid email or password.' : 'Unable to sign in. Check that the backend is running and try again.');
     }
-  });
+  };
 
   return (
     <main className="login-page">
@@ -43,7 +43,7 @@ function Login() {
           <span className="eyebrow">WELCOME BACK</span>
           <h2 id="login-heading">Sign in to ClientHub</h2>
           <p className="login-subtitle">Enter your work credentials to continue.</p>
-          <form onSubmit={handleLogin} noValidate>
+          <form onSubmit={event=>void handleSubmit(handleLogin)(event)} noValidate>
             <label htmlFor="email">Work email</label>
             <input id="email" type="email" autoComplete="username" placeholder="name@company.com" {...register('email',{onChange:()=>setError('')})} aria-invalid={!!errors.email} required />
             <label htmlFor="password">Password</label>
@@ -62,3 +62,4 @@ function Login() {
 }
 
 export default Login;
+

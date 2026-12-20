@@ -22,3 +22,12 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+
+# Local service secrets and build outputs
+.env
+.env.*
+!.env.example
+target/
+
+__pycache__/

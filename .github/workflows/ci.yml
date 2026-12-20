@@ -1,0 +1,51 @@
+name: ClientHub checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+  services:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - run: mvn -B -f services/pom.xml verify
+  end-to-end:
+    needs: [frontend, services]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate ephemeral local secrets
+        run: |
+          python - <<'PY'
+          import secrets
+          names = ['JWT_SECRET','AUDIT_KEY','AUTH_DB_PASSWORD','KYC_DB_PASSWORD','AUDIT_DB_PASSWORD','DEMO_PASSWORD','REVIEWER_PASSWORD']
+          with open('.env','w') as f:
+              for name in names:
+                  f.write(f'{name}={secrets.token_urlsafe(32)}\n' if name!='JWT_SECRET' else f'{name}={__import__("base64").b64encode(secrets.token_bytes(32)).decode()}\n')
+          PY
+      - run: docker compose up --build -d
+      - run: python scripts/smoke.py
+      - if: failure()
+        run: docker compose logs --tail 100
+      - if: always()
+        run: docker compose down
