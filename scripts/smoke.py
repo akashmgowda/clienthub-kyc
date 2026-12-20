@@ -1,9 +1,10 @@
 """Exercise the complete local stack through its public gateway; no third-party Python packages."""
 import json
+import http.client
 import os
 import time
 from pathlib import Path
-from urllib.error import HTTPError, URLError
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 ENV = Path(__file__).resolve().parents[1] / ".env"
@@ -46,7 +47,7 @@ def main():
             call("GET", "/kyc", analyst)
             call("GET", "/audit", admin)
             break
-        except (URLError, AssertionError, TimeoutError):
+        except (OSError, http.client.HTTPException, AssertionError, json.JSONDecodeError):
             if time.monotonic() >= deadline:
                 raise
             time.sleep(3)
