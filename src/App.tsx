@@ -24,6 +24,7 @@ function App() {
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/dashboard-preview" element={<Navigate to="/dashboard" replace />} />
           <Route path="/kyc/new" element={<KycForm />} />
+          <Route path="/kyc/:id" element={<KycForm />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
